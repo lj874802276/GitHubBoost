@@ -95,7 +95,7 @@ public sealed class MainForm : Form
             Margin = new Padding(0)
         };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 392));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 268));
         footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         footer.Controls.Add(_logLabel, 0, 0);
         footer.Controls.Add(BuildProjectLinks(), 1, 0);
@@ -679,11 +679,11 @@ public sealed class MainForm : Form
             Padding = new Padding(0, 4, 0, 0)
         };
 
-        var gitee = new Chip("Gitee 项目", true, "·") { Margin = new Padding(8, 0, 0, 0) };
+        var gitee = new Chip("", true) { Glyph = BrandIcons.Gitee, Margin = new Padding(8, 0, 0, 0) };
         gitee.Click += (_, _) => OpenProject(ProjectLinks.Gitee, "Gitee");
         _tips.SetToolTip(gitee, "国内镜像仓库：" + ProjectLinks.Gitee);
 
-        var github = new Chip("GitHub 项目", true, "·") { Margin = new Padding(8, 0, 0, 0) };
+        var github = new Chip("", true) { Glyph = BrandIcons.GitHub, Margin = new Padding(8, 0, 0, 0) };
         github.Click += (_, _) => OpenProject(ProjectLinks.GitHub, "GitHub");
         _tips.SetToolTip(github, "源码与更新记录：" + ProjectLinks.GitHub);
 

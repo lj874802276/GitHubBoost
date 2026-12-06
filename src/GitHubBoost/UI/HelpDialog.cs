@@ -57,11 +57,11 @@ public sealed class HelpDialog : Form
             "源码、更新记录、问题反馈都在仓库里，两边内容一致，国内访问 Gitee 更快。\r\n" +
             "工具完全免费、没有任何收费功能；如果它帮你省了时间，欢迎在仓库点个 Star。", y);
 
-        var ghLink = new Chip("GitHub 项目", true, "·") { Location = new Point(28, y) };
+        var ghLink = new Chip("GitHub 项目", true) { Glyph = BrandIcons.GitHub, Location = new Point(28, y) };
         ghLink.Click += (_, _) => ProjectLinks.TryOpen(ProjectLinks.GitHub, out _);
         Controls.Add(ghLink);
 
-        var geLink = new Chip("Gitee 项目", true, "·") { Location = new Point(28 + ghLink.Width + 10, y) };
+        var geLink = new Chip("Gitee 项目", true) { Glyph = BrandIcons.Gitee, Location = new Point(28 + ghLink.Width + 10, y) };
         geLink.Click += (_, _) => ProjectLinks.TryOpen(ProjectLinks.Gitee, out _);
         Controls.Add(geLink);
 

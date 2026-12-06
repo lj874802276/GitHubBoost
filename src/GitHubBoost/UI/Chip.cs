@@ -2,14 +2,22 @@ using System.Drawing.Drawing2D;
 
 namespace GitHubBoost.UI;
 
-/// <summary>朴素状态标签：统一高度、低饱和灰阶，仅可选前缀图标。</summary>
+/// <summary>朴素状态标签：统一高度、低饱和灰阶，可带前缀符号或品牌图标。</summary>
 public class Chip : Control
 {
     private bool _hover;
     private int _textLeft = 12;
+    private Image _glyph;
 
     /// <summary>前缀符号，例如 "?" 或 "·"。</summary>
     public string Lead { get; set; } = string.Empty;
+
+    /// <summary>前缀图标（品牌图标位图）。文字为空时按纯图标按钮显示。</summary>
+    public Image Glyph
+    {
+        get => _glyph;
+        set { _glyph = value; Recalc(); Invalidate(); }
+    }
 
     /// <summary>是否可点击（仅影响鼠标指针与悬停反馈）。</summary>
     public bool Clickable { get; set; }
@@ -28,10 +36,20 @@ public class Chip : Control
         Recalc();
     }
 
+    private bool IconOnly => _glyph != null && string.IsNullOrEmpty(Text);
+
     private void Recalc()
     {
+        if (IconOnly)
+        {
+            _textLeft = 0;
+            Size = new Size(34, 24);
+            return;
+        }
+
         int lead = string.IsNullOrEmpty(Lead) ? 0 : TextRenderer.MeasureText(Lead, Font).Width + 6;
-        _textLeft = 11 + lead;
+        int glyph = _glyph != null ? 21 : 0;
+        _textLeft = 11 + lead + glyph;
         int w = _textLeft + TextRenderer.MeasureText(Text, Font).Width + 11;
         Size = new Size(w, 24);
     }
@@ -58,13 +76,26 @@ public class Chip : Control
             g.DrawPath(pen, path);
         }
 
+        int x = 9;
+        if (_glyph != null)
+        {
+            int side = IconOnly ? 18 : 15;
+            int gx = IconOnly ? (Width - side) / 2 : x;
+            int gy = (Height - side) / 2;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(_glyph, new Rectangle(gx, gy, side, side));
+            if (!IconOnly) x += 21;
+        }
+
         if (!string.IsNullOrEmpty(Lead))
             Gfx.Text(g, Lead, Font, Theme.Dim,
-                new Rectangle(11, 0, Width - 22, Height),
+                new Rectangle(x, 0, Width - 22, Height),
                 ContentAlignment.MiddleLeft, TextFormatFlags.SingleLine);
 
-        Gfx.Text(g, Text, Font, _hover && Clickable ? Theme.Text : Theme.Muted,
-            new Rectangle(_textLeft, 0, Width - _textLeft - 8, Height),
-            ContentAlignment.MiddleLeft, TextFormatFlags.SingleLine);
+        if (!IconOnly)
+            Gfx.Text(g, Text, Font, _hover && Clickable ? Theme.Text : Theme.Muted,
+                new Rectangle(_textLeft, 0, Width - _textLeft - 8, Height),
+                ContentAlignment.MiddleLeft, TextFormatFlags.SingleLine);
     }
 }
