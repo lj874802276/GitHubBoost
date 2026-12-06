@@ -1,0 +1,27 @@
+# ---- 构建产物 ----
+bin/
+obj/
+build/
+publish/
+*.user
+*.suo
+*.cache
+
+# ---- Visual Studio / Rider ----
+.vs/
+.idea/
+*.sln.docstates
+*.DotSettings.user
+
+# ---- 运行与调试残留 ----
+*.pdb
+*.log
+*.bak
+_scratch/
+_ui*.png
+_ui*.jpg
+
+# ---- 系统垃圾 ----
+Thumbs.db
+desktop.ini
+.DS_Store
