@@ -428,7 +428,7 @@ public sealed class MainForm : Form
     private void UpdateButtons()
     {
         _btnBoost.Enabled = !_busy;
-        _btnRestore.Enabled = !_busy && HostsFile.IsApplied();
+        _btnRestore.Enabled = !_busy && (HostsFile.IsApplied() || HostsFile.HasOwnedLines());
         _btnOpen.Enabled = !_busy;
     }
 
@@ -475,7 +475,8 @@ public sealed class MainForm : Form
             {
                 UpdateStateUi(AppState.Active,
                     $"已生效 {outcome.AppliedCount} 条 · 当前延迟 {outcome.GithubLatencyMs} ms · {DateTime.Now:HH:mm} 完成");
-                SetLog($"加速完成 · 已写入 {outcome.AppliedCount} 条记录，用时 {outcome.ElapsedMs / 1000.0:0.0} 秒，GitHub 可正常访问");
+                var cleared = outcome.CleanedCount > 0 ? $"，并清理 {outcome.CleanedCount} 条旧记录" : "";
+                SetLog($"加速完成 · 已写入 {outcome.AppliedCount} 条记录{cleared}，用时 {outcome.ElapsedMs / 1000.0:0.0} 秒，GitHub 可正常访问");
             }
             else
             {
@@ -542,7 +543,7 @@ public sealed class MainForm : Form
     private async Task RestoreAsync()
     {
         if (_busy) return;
-        if (!HostsFile.IsApplied())
+        if (!HostsFile.IsApplied() && !HostsFile.HasOwnedLines())
         {
             NoticeDialog.Show(this, "无需还原",
                 "当前 hosts 中没有本工具写入的记录，系统状态未被改动。",
@@ -559,13 +560,17 @@ public sealed class MainForm : Form
 
         try
         {
-            var changed = Accelerator.Restore();
+            var res = Accelerator.Restore();
             _grid.Rows.Clear();
             _appliedRecords = 0;
             _tileLatency.SetValue("—");
             _tileCount.SetValue("0 条", Theme.Muted);
             UpdateStateUi(AppState.Idle, "已移除加速记录，hosts 已恢复原始状态");
-            SetLog(changed ? "还原完成 · hosts 已恢复，原有记录未被改动" : "还原完成 · 没有需要移除的记录");
+            string msg;
+            if (res.RemovedBlock && res.Cleaned > 0) msg = $"还原完成 · 已移除加速记录，并清理 {res.Cleaned} 条失效旧记录";
+            else if (res.RemovedBlock) msg = "还原完成 · hosts 已恢复，原有记录未被改动";
+            else msg = $"还原完成 · 已清理 {res.Cleaned} 条失效的旧记录";
+            SetLog(msg);
 
             await RefreshLinkStatusAsync();
         }

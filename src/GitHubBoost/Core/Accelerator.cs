@@ -67,7 +67,11 @@ public static class Accelerator
         var entries = winners
             .Select(c => new KeyValuePair<string, string>(c.Best.Ip, c.Host))
             .ToList();
-        outcome.AppliedCount = HostsFile.Apply(entries);
+        var applied = HostsFile.Apply(entries);
+        outcome.AppliedCount = applied.Written;
+        outcome.CleanedCount = applied.Cleaned;
+        if (applied.Cleaned > 0)
+            log.Report($"     已清理 {applied.Cleaned} 条失效的 GitHub 旧记录，hosts 现在只保留本次数据");
         HostsFile.FlushDns();
         progress.Report(0.9);
 
@@ -82,12 +86,12 @@ public static class Accelerator
         return outcome;
     }
 
-    /// <summary>还原：移除本工具写入的区块。</summary>
-    public static bool Restore()
+    /// <summary>还原：移除本工具写入的区块，并清理其它来源的 GitHub 旧记录。</summary>
+    public static RestoreResult Restore()
     {
-        var changed = HostsFile.Restore();
+        var result = HostsFile.Restore();
         HostsFile.FlushDns();
-        return changed;
+        return result;
     }
 
     /// <summary>真实 HTTPS 验证，带证书校验。</summary>

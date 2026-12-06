@@ -4,14 +4,39 @@ using System.Text;
 
 namespace GitHubBoost.Core;
 
+/// <summary>写入结果：本次写入条数 / 顺带清理掉的失效旧记录条数。</summary>
+public readonly record struct ApplyResult(int Written, int Cleaned);
+
+/// <summary>还原结果：是否移除了加速区块 / 清理掉的旧记录条数。</summary>
+public readonly record struct RestoreResult(bool RemovedBlock, int Cleaned)
+{
+    public bool Changed => RemovedBlock || Cleaned > 0;
+}
+
 /// <summary>
-/// hosts 文件的安全读写：只操作自己写入的区块，其余内容按原字节保留。
+/// hosts 文件的安全读写。
+/// 原则：加速前先清掉所有 GitHub 相关旧记录，保证 hosts 里只有本次写入的这一份。
 /// </summary>
 public static class HostsFile
 {
     private const string Tag = "GitHubBoost";
     private const string BeginMark = "# ==== GitHubBoost BEGIN (auto generated, do not edit) ====";
     private const string EndMark = "# ==== GitHubBoost END ====";
+
+    /// <summary>这些后缀的域名归本工具管，旧记录一律清理（含手工粘贴、别的工具留下的）。</summary>
+    private static readonly string[] OwnedSuffixes =
+    {
+        "github.com",
+        "githubusercontent.com",
+        "githubassets.com",
+        "github.io",
+        "githubstatus.com",
+        "github.blog",
+        "github.community",
+        "github.dev",
+        "ghcr.io",
+        "vscode.dev",
+    };
 
     public static string FilePath { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
@@ -64,6 +89,72 @@ public static class HostsFile
         catch { return false; }
     }
 
+    /// <summary>域名是否属于 GitHub 相关（含子域）。</summary>
+    private static bool IsOwnedHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return false;
+        foreach (var suffix in OwnedSuffixes)
+        {
+            if (host.Equals(suffix, StringComparison.OrdinalIgnoreCase)) return true;
+            if (host.EndsWith("." + suffix, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>一行有效映射且指向 GitHub 域名 → 归本工具清理。</summary>
+    private static bool IsOwnedLine(string line)
+    {
+        var t = line.Trim();
+        if (t.Length == 0 || t[0] == '#') return false;
+
+        var parts = t.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) return false;
+        if (!Util.LooksLikeIp(parts[0])) return false;
+
+        // hosts 一行可以写多个域名，任一命中即整行清理
+        for (int i = 1; i < parts.Length; i++)
+        {
+            var h = parts[i];
+            if (h.StartsWith('#')) break;          // 行尾注释，后面不再是域名
+            var bare = h.TrimEnd('.');
+            if (IsOwnedHost(bare)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>删除所有未被注释的 GitHub 旧记录，返回清理条数。</summary>
+    private static (string text, int cleaned) StripOwnedLines(string text)
+    {
+        var lines = text.Split('\n');
+        var kept = new List<string>(lines.Length);
+        int cleaned = 0;
+
+        foreach (var line in lines)
+        {
+            var cr = line.EndsWith('\r');
+            var body = cr ? line[..^1] : line;
+
+            if (IsOwnedLine(body)) { cleaned++; continue; }
+
+            kept.Add(body);
+            if (cr) kept[^1] = body + "\r";
+        }
+
+        return (string.Join('\n', kept), cleaned);
+    }
+
+    /// <summary>hosts 里是否存在 GitHub 旧记录（不含本工具区块，也不含已注释行）。</summary>
+    public static bool HasOwnedLines()
+    {
+        try
+        {
+            var text = StripBlock(ReadRaw());
+            var (_, cleaned) = StripOwnedLines(text);
+            return cleaned > 0;
+        }
+        catch { return false; }
+    }
+
     /// <summary>读取当前已写入的条目数。</summary>
     public static int AppliedCount()
     {
@@ -79,6 +170,17 @@ public static class HostsFile
                 var t = l.Trim();
                 return t.Length > 0 && !t.StartsWith('#');
             });
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>当前生效的 GitHub 旧记录条数（不含本工具区块）。</summary>
+    public static int OwnedLineCount()
+    {
+        try
+        {
+            var (_, cleaned) = StripOwnedLines(StripBlock(ReadRaw()));
+            return cleaned;
         }
         catch { return 0; }
     }
@@ -102,8 +204,11 @@ public static class HostsFile
     private static string NormalizeNewlines(string s) =>
         s.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\r\n");
 
-    /// <summary>写入加速区块。返回实际写入条数。</summary>
-    public static int Apply(IReadOnlyList<KeyValuePair<string, string>> entries)
+    /// <summary>
+    /// 写入加速区块。写入前会先删除 hosts 中所有 GitHub 相关旧记录，
+    /// 保证文件里只保留本次这份最新数据。
+    /// </summary>
+    public static ApplyResult Apply(IReadOnlyList<KeyValuePair<string, string>> entries)
     {
         if (!IsElevated) throw new UnauthorizedAccessException("需要管理员权限才能修改 hosts。");
         if (!IsWritable) throw new UnauthorizedAccessException("hosts 文件被占用或无权写入，请检查杀毒软件锁定。");
@@ -111,13 +216,19 @@ public static class HostsFile
         var original = ReadRaw();
         Backup(original);
 
+        // 1) 去掉上一次写的区块  2) 去掉其它来源的 GitHub 旧记录
+        var rest = NormalizeNewlines(StripBlock(original));
+        var (cleanedText, cleaned) = StripOwnedLines(rest);
+
         var body = new StringBuilder();
-        body.Append(NormalizeNewlines(StripBlock(original)).TrimEnd());
+        body.Append(cleanedText.TrimEnd());
         if (body.Length > 0) body.Append("\r\n");
         body.Append("\r\n");
         body.Append(BeginMark).Append("\r\n");
         body.Append("# Updated: ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")).Append("\r\n");
         body.Append("# Source : https://github.com/521xueweihan/GitHub520").Append("\r\n");
+        // hosts 用 Latin1 写入，注释必须是纯 ASCII，否则中文会变成问号
+        body.Append("# Note   : rebuilt on every run; stale GitHub entries are removed").Append("\r\n");
 
         int count = 0;
         foreach (var kv in entries)
@@ -132,24 +243,37 @@ public static class HostsFile
         body.Append(EndMark).Append("\r\n");
         WriteRaw(body.ToString());
 
-        // 回读校验
+        // 回读校验：区块在，且区块外不再有 GitHub 旧记录
         var check = ReadRaw();
         if (!check.Contains(BeginMark, StringComparison.Ordinal))
             throw new IOException("hosts 写入校验失败。");
 
-        return count;
+        var (_, leftover) = StripOwnedLines(StripBlock(check));
+        if (leftover > 0)
+            throw new IOException($"hosts 清理不彻底，仍有 {leftover} 条 GitHub 旧记录未被移除。");
+
+        return new ApplyResult(count, cleaned);
     }
 
-    /// <summary>移除本工具写入的区块，恢复原始 hosts。</summary>
-    public static bool Restore()
+    /// <summary>
+    /// 移除本工具写入的区块，同时清掉其它来源的 GitHub 旧记录，
+    /// 让 hosts 回到系统默认解析状态（旧记录已随备份保留）。
+    /// </summary>
+    public static RestoreResult Restore()
     {
         if (!IsElevated) throw new UnauthorizedAccessException("需要管理员权限才能修改 hosts。");
+
         var original = ReadRaw();
-        if (!original.Contains(BeginMark, StringComparison.Ordinal)) return false;
+        bool hasBlock = original.Contains(BeginMark, StringComparison.Ordinal);
+
+        var rest = NormalizeNewlines(StripBlock(original));
+        var (cleanedText, cleaned) = StripOwnedLines(rest);
+
+        if (!hasBlock && cleaned == 0) return new RestoreResult(false, 0);
 
         Backup(original);
-        WriteRaw(NormalizeNewlines(StripBlock(original)));
-        return true;
+        WriteRaw(cleanedText.TrimEnd() + "\r\n");
+        return new RestoreResult(hasBlock, cleaned);
     }
 
     private static void Backup(string content)

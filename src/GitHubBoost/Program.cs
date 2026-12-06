@@ -72,7 +72,7 @@ internal static class SelfTest
             var outcome = Accelerator.RunAsync(log, prog, CancellationToken.None).GetAwaiter().GetResult();
 
             W($"RESULT source={outcome.SourceLabel} domains={outcome.SourceDomainCount} " +
-              $"applied={outcome.AppliedCount} reachable={outcome.GithubReachable} " +
+              $"applied={outcome.AppliedCount} cleaned={outcome.CleanedCount} reachable={outcome.GithubReachable} " +
               $"latency={outcome.GithubLatencyMs}ms elapsed={outcome.ElapsedMs}ms");
 
             foreach (var c in outcome.Choices)
@@ -81,7 +81,7 @@ internal static class SelfTest
             W($"hosts applied={HostsFile.IsApplied()} count={HostsFile.AppliedCount()}");
 
             var restore = Accelerator.Restore();
-            W($"restored={restore} hostsAppliedAfter={HostsFile.IsApplied()}");
+            W($"restored={restore.RemovedBlock} cleaned={restore.Cleaned} hostsAppliedAfter={HostsFile.IsApplied()} ownedLeft={HostsFile.OwnedLineCount()}");
 
             if (!outcome.GithubReachable) code = 2;
         }

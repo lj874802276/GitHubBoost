@@ -48,6 +48,8 @@ public sealed class AccelOutcome
     public string SourceLabel { get; set; } = "";
     public int SourceDomainCount { get; set; }
     public int AppliedCount { get; set; }
+    /// <summary>本次顺带清理掉的 GitHub 旧记录条数。</summary>
+    public int CleanedCount { get; set; }
     public long ElapsedMs { get; set; }
     public bool GithubReachable { get; set; }
     public int GithubLatencyMs { get; set; } = -1;
