@@ -13,8 +13,11 @@
     <Product>GitHub 直连加速</Product>
     <AssemblyTitle>GitHub 直连加速</AssemblyTitle>
     <Company>GitHubBoost</Company>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
+    <!-- 版本号唯一来源：改动功能后同步上调这里 + 补 CHANGELOG.md -->
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
+    <InformationalVersion>1.0.1</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
 

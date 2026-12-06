@@ -6,6 +6,8 @@
 
 ![主界面](docs/screenshots/main.png)
 
+当前版本 **v1.0.1** · 变更历史见 [CHANGELOG](CHANGELOG.md)
+
 ---
 
 ## 特性
@@ -153,6 +155,10 @@ README.md
 4. `https://gh-proxy.com/https://raw.githubusercontent.com/521xueweihan/GitHub520/main/hosts`
 
 全部失败时使用内置清单（`EmbeddedHosts.cs`，版本 2026-12-06），保证离线也能用。IP 数据来自 GitHub520 项目，在此致谢。
+
+## 更新记录
+
+每次功能改动都会同步上调版本号并记录在 [CHANGELOG.md](CHANGELOG.md)，界面右下角、exe 文件属性、Release 标签三处版本号始终一致。要查看每个版本改了什么，直接看那个文件即可。
 
 ## 许可
 

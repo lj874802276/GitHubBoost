@@ -174,6 +174,30 @@ public static class HostsFile
         catch { return 0; }
     }
 
+    /// <summary>读出区块内已写入的条目，供界面在重启后回显。</summary>
+    public static List<KeyValuePair<string, string>> ReadBlockEntries()
+    {
+        var list = new List<KeyValuePair<string, string>>();
+        try
+        {
+            var text = ReadRaw();
+            int i = text.IndexOf(BeginMark, StringComparison.Ordinal);
+            int j = text.IndexOf(EndMark, StringComparison.Ordinal);
+            if (i < 0 || j <= i) return list;
+
+            foreach (var raw in text.Substring(i, j - i).Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+
+                var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2 || !Util.LooksLikeIp(parts[0])) continue;
+                list.Add(new KeyValuePair<string, string>(parts[0], parts[1]));
+            }
+        }
+        catch { }
+        return list;
+    }
     /// <summary>当前生效的 GitHub 旧记录条数（不含本工具区块）。</summary>
     public static int OwnedLineCount()
     {

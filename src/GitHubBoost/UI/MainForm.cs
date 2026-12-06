@@ -164,7 +164,7 @@ public sealed class MainForm : Form
         var help = new Chip("使用帮助", true, "?") { Margin = new Padding(0, 0, 8, 0) };
         help.Click += (_, _) => ShowHelp();
 
-        var ver = new Chip("v1.0") { Margin = new Padding(0, 0, 8, 0) };
+        var ver = new Chip(AppVersion.Tag) { Margin = new Padding(0, 0, 8, 0) };
 
         badges.Controls.Add(ver);
         badges.Controls.Add(help);
@@ -596,6 +596,7 @@ public sealed class MainForm : Form
                 _tileCount.SetValue(_appliedRecords + " 条", Theme.Text);
                 _tileLatency.SetValue(ok ? ms + " ms" : "—", ok ? Theme.Ok : Theme.Bad);
                 _tileSource.SetValue("已写入", Theme.Text);
+                if (_grid.Rows.Count == 0) FillGridFromHosts();
                 UpdateStateUi(ok ? AppState.Active : AppState.Error,
                     ok ? $"已生效 {_appliedRecords} 条 · github.com {ms} ms · {DateTime.Now:HH:mm} 实测"
                        : "hosts 已写入，但当前仍不通，可尝试重新加速");
@@ -619,6 +620,27 @@ public sealed class MainForm : Form
             _checking = false;
             _lastCheck = DateTime.Now;
         }
+    }
+
+    /// <summary>重启后若 hosts 已有记录，把区块内容回显到表格，避免“32 条但表格空白”。</summary>
+    private void FillGridFromHosts()
+    {
+        var entries = HostsFile.ReadBlockEntries();
+        if (entries.Count == 0) return;
+
+        _grid.SuspendLayout();
+        _grid.Rows.Clear();
+        foreach (var kv in entries.OrderBy(e => e.Value, StringComparer.OrdinalIgnoreCase))
+        {
+            var idx = _grid.Rows.Add(kv.Value, kv.Key, "—", "已写入");
+            var row = _grid.Rows[idx];
+            row.Cells[0].Style.ForeColor = Theme.Text;
+            row.Cells[1].Style.ForeColor = Theme.Text;
+            row.Cells[2].Style.ForeColor = Theme.Dim;
+            row.Cells[3].Style.ForeColor = Theme.Muted;
+        }
+        _grid.ResumeLayout();
+        ApplyDarkScrollbar();
     }
 
     private async Task RemeasureAsync()
