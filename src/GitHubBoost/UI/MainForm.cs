@@ -84,13 +84,28 @@ public sealed class MainForm : Form
         _logLabel.ForeColor = Theme.Muted;
         _logLabel.TextAlign = ContentAlignment.MiddleLeft;
         _logLabel.AutoEllipsis = true;
+        _logLabel.BackColor = Theme.Bg;
+
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Bg,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0)
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 392));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        footer.Controls.Add(_logLabel, 0, 0);
+        footer.Controls.Add(BuildProjectLinks(), 1, 0);
 
         root.Controls.Add(_header, 0, 0);
         root.Controls.Add(_card, 0, 1);
         root.Controls.Add(btnBar, 0, 2);
         root.Controls.Add(_grid, 0, 4);
         root.Controls.Add(_progress, 0, 5);
-        root.Controls.Add(_logLabel, 0, 6);
+        root.Controls.Add(footer, 0, 6);
 
         Controls.Add(root);
 
@@ -651,6 +666,48 @@ public sealed class MainForm : Form
         await RefreshLinkStatusAsync();
     }
 
+    /// <summary>底部右侧的项目入口：GitHub / Gitee 两个一键跳转。</summary>
+    private FlowLayoutPanel BuildProjectLinks()
+    {
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Theme.Bg,
+            Margin = new Padding(0),
+            Padding = new Padding(0, 4, 0, 0)
+        };
+
+        var gitee = new Chip("Gitee 项目", true, "·") { Margin = new Padding(8, 0, 0, 0) };
+        gitee.Click += (_, _) => OpenProject(ProjectLinks.Gitee, "Gitee");
+        _tips.SetToolTip(gitee, "国内镜像仓库：" + ProjectLinks.Gitee);
+
+        var github = new Chip("GitHub 项目", true, "·") { Margin = new Padding(8, 0, 0, 0) };
+        github.Click += (_, _) => OpenProject(ProjectLinks.GitHub, "GitHub");
+        _tips.SetToolTip(github, "源码与更新记录：" + ProjectLinks.GitHub);
+
+        var hint = new Label
+        {
+            Text = "免费开源 · 欢迎 Star",
+            Font = Theme.F(8.5f),
+            ForeColor = Theme.Dim,
+            BackColor = Theme.Bg,
+            AutoSize = true,
+            Margin = new Padding(0, 2, 10, 0)
+        };
+
+        bar.Controls.Add(gitee);
+        bar.Controls.Add(github);
+        bar.Controls.Add(hint);
+        return bar;
+    }
+
+    private void OpenProject(string url, string name)
+    {
+        if (ProjectLinks.TryOpen(url, out var err)) SetLog("已在浏览器打开" + name + "项目页");
+        else SetLog("无法打开" + name + "项目页 · " + err);
+    }
     private void ShowHelp()
     {
         using var dlg = new HelpDialog(HostsFile.IsElevated);

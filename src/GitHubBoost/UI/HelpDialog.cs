@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using GitHubBoost.Core;
 
 namespace GitHubBoost.UI;
 
@@ -39,7 +40,7 @@ public sealed class HelpDialog : Form
 
         y = Section("二、三个按钮",
             "一键加速（或按 F5）：取数据 → 测速 → 择优 → 写 hosts → 刷新 DNS → 验证。\r\n" +
-            "还原 hosts：只删除本工具写入的那一段，其余原样保留。\r\n" +
+            "还原 hosts：删掉本工具写入的区块，连同历史遗留的 GitHub 旧记录一起清理，其余原样保留。\r\n" +
             "打开 GitHub：用默认浏览器打开 github.com。", y);
 
         y = Section("三、表格怎么看",
@@ -52,6 +53,19 @@ public sealed class HelpDialog : Form
             "只在自己那段 BEGIN / END 标记之间增删，原有内容一个字节都不动；每次写入前自动备份。\r\n" +
             BackupNote, y);
 
+        y = Section("五、项目主页",
+            "源码、更新记录、问题反馈都在仓库里，两边内容一致，国内访问 Gitee 更快。\r\n" +
+            "工具完全免费、没有任何收费功能；如果它帮你省了时间，欢迎在仓库点个 Star。", y);
+
+        var ghLink = new Chip("GitHub 项目", true, "·") { Location = new Point(28, y) };
+        ghLink.Click += (_, _) => ProjectLinks.TryOpen(ProjectLinks.GitHub, out _);
+        Controls.Add(ghLink);
+
+        var geLink = new Chip("Gitee 项目", true, "·") { Location = new Point(28 + ghLink.Width + 10, y) };
+        geLink.Click += (_, _) => ProjectLinks.TryOpen(ProjectLinks.Gitee, out _);
+        Controls.Add(geLink);
+
+        y += 40;
         ClientSize = new Size(604, y + 62);
 
         var close = new RoundButton

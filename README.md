@@ -6,7 +6,9 @@
 
 ![主界面](docs/screenshots/main.png)
 
-当前版本 **v1.0.1** · 变更历史见 [CHANGELOG](CHANGELOG.md)
+当前版本 **v1.0.2** · 变更历史见 [CHANGELOG](CHANGELOG.md)
+
+仓库：GitHub [lj874802276/GitHubBoost](https://github.com/lj874802276/GitHubBoost) · Gitee 镜像 [Destiny_cc/GitHubBoost](https://gitee.com/Destiny_cc/GitHubBoost)（国内访问更快）
 
 ---
 
